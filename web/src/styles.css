@@ -2403,3 +2403,12 @@ label.budget-input-row input {
   cursor: pointer;
   padding: 0;
 }
+
+.offline-banner {
+  background: #fff7ed;
+  color: #9a3412;
+  border-bottom: 1px solid #fed7aa;
+  padding: 8px calc(var(--space-sm) + var(--safe-right)) 8px calc(var(--space-sm) + var(--safe-left));
+  font-size: var(--text-sm);
+  text-align: center;
+}

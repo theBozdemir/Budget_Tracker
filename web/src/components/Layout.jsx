@@ -35,6 +35,17 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [inviteCount, setInviteCount] = useState(0)
   const menuRef = useRef(null)
+  const [offline, setOffline] = useState(() => typeof navigator !== 'undefined' && navigator.onLine === false)
+
+  useEffect(() => {
+    const update = () => setOffline(navigator.onLine === false)
+    window.addEventListener('online', update)
+    window.addEventListener('offline', update)
+    return () => {
+      window.removeEventListener('online', update)
+      window.removeEventListener('offline', update)
+    }
+  }, [])
 
   const name = profile?.displayName || user?.displayName || user?.email || 'Account'
 
@@ -131,6 +142,12 @@ export default function Layout() {
           </div>
         </div>
       </header>
+
+      {offline && (
+        <div className="offline-banner" role="status">
+          You&apos;re offline. New entries are saved on this device and sync when you&apos;re back online.
+        </div>
+      )}
 
       <main className="app-main">
         <Outlet />

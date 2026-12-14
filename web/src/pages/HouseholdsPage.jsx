@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../AuthContext'
 import ErrorBanner from '../components/ErrorBanner'
 import { DEFAULT_CURRENCY, formatCurrency, HOUSEHOLD_CURRENCIES } from '../constants'
 import { firestoreErrorMessage } from '../firestoreErrors'
 import { createHousehold, fetchHouseholds } from '../services/households'
+import { shortcutHousehold } from '../lastHousehold'
 
 export default function HouseholdsPage() {
   const { user, loading: authLoading } = useAuth()
@@ -22,11 +23,22 @@ export default function HouseholdsPage() {
     setCurrency(DEFAULT_CURRENCY)
   }
 
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  // From the home-screen shortcut: /?add=expense or /?add=income
+  const addType = ['expense', 'income'].includes(searchParams.get('add')) ? searchParams.get('add') : null
+
   async function load() {
     setLoading(true)
     setError('')
     try {
-      setHouseholds(await fetchHouseholds(user.uid))
+      const list = await fetchHouseholds(user.uid)
+      setHouseholds(list)
+      const target = addType && shortcutHousehold(list)
+      if (target) {
+        navigate(`/households/${target}?add=${addType}`, { replace: true })
+        return
+      }
     } catch (err) {
       setError(firestoreErrorMessage(err))
     } finally {
@@ -63,6 +75,10 @@ export default function HouseholdsPage() {
 
       <ErrorBanner message={error} onDismiss={() => setError('')} />
 
+      {addType && !loading && households.length > 1 && (
+        <p className="success-text">Pick the household to add your {addType} to.</p>
+      )}
+
       {loading ? (
         <p className="muted">Loading households...</p>
       ) : households.length === 0 ? (
@@ -74,7 +90,11 @@ export default function HouseholdsPage() {
       ) : (
         <div className="card-list">
           {households.map((household) => (
-            <Link key={household.id} to={`/households/${household.id}`} className="card-link">
+            <Link
+              key={household.id}
+              to={`/households/${household.id}${addType ? `?add=${addType}` : ''}`}
+              className="card-link"
+            >
               <strong>{household.name}</strong>
               <span>
                 {household.memberIds?.length || 1} member{(household.memberIds?.length || 1) === 1 ? '' : 's'}

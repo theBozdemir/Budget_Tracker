@@ -1,11 +1,11 @@
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   getDocs,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   writeBatch,
@@ -21,22 +21,41 @@ export async function fetchTransactions(householdId) {
     .sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0))
 }
 
+// Firestore saves a write on the device straight away and sends it when there's
+// a connection, but the returned promise only settles once the server confirms.
+// Offline that would leave "Saving..." spinning, so don't wait: the write stays
+// queued on the device and syncs later. Online, wait so errors (such as a
+// permission problem) are still reported.
+function isOffline() {
+  return typeof navigator !== 'undefined' && navigator.onLine === false
+}
+
+async function commitOrQueue(write) {
+  if (!isOffline()) {
+    await write
+    return { queued: false }
+  }
+  write.catch((error) => console.warn('A change saved offline was refused when syncing:', error))
+  return { queued: true }
+}
+
 // Returns the saved entry so the list can show it without reloading everything
 export async function addTransaction(data) {
-  const ref = await addDoc(collection(db, 'transactions'), {
-    ...data,
-    createdAt: serverTimestamp(),
-  })
-  return { id: ref.id, ...data, createdAt: new Date() }
+  // Picking the ID on the device means the entry can be shown before it reaches the server
+  const ref = doc(collection(db, 'transactions'))
+  const { queued } = await commitOrQueue(setDoc(ref, { ...data, createdAt: serverTimestamp() }))
+  return { id: ref.id, ...data, createdAt: new Date(), ...(queued ? { pendingSync: true } : {}) }
 }
 
 // Only the entry's own fields change; who added it and when stay as they were
 export async function updateTransaction(id, changes, userId) {
-  await updateDoc(doc(db, 'transactions', id), {
-    ...changes,
-    updatedBy: userId,
-    updatedAt: serverTimestamp(),
-  })
+  await commitOrQueue(
+    updateDoc(doc(db, 'transactions', id), {
+      ...changes,
+      updatedBy: userId,
+      updatedAt: serverTimestamp(),
+    })
+  )
 }
 
 // Firestore allows 500 writes per batch; stay under it
@@ -48,7 +67,7 @@ async function commitInBatches(items, apply) {
   for (let start = 0; start < items.length; start += BATCH_LIMIT) {
     const batch = writeBatch(db)
     for (const item of items.slice(start, start + BATCH_LIMIT)) apply(batch, item)
-    await batch.commit()
+    await commitOrQueue(batch.commit())
   }
 }
 
@@ -67,7 +86,7 @@ export async function deleteTransactions(ids) {
 }
 
 export async function deleteTransaction(id) {
-  await deleteDoc(doc(db, 'transactions', id))
+  await commitOrQueue(deleteDoc(doc(db, 'transactions', id)))
 }
 
 export function summarize(transactions) {
