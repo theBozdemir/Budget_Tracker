@@ -8,6 +8,10 @@
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
         <string>Budget Tracker</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Budget Tracker uses the microphone when you tap the microphone button to say an entry.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Budget Tracker turns what you say into an entry, like "45 groceries yesterday".</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Budget Tracker uses Face ID to unlock the app when you turn on Face ID lock.</string>
 	<key>CFBundleExecutable</key>
