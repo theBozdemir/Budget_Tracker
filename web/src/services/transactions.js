@@ -21,11 +21,13 @@ export async function fetchTransactions(householdId) {
     .sort((a, b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0))
 }
 
+// Returns the saved entry so the list can show it without reloading everything
 export async function addTransaction(data) {
-  await addDoc(collection(db, 'transactions'), {
+  const ref = await addDoc(collection(db, 'transactions'), {
     ...data,
     createdAt: serverTimestamp(),
   })
+  return { id: ref.id, ...data, createdAt: new Date() }
 }
 
 // Only the entry's own fields change; who added it and when stay as they were

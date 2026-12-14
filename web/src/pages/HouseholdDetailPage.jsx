@@ -8,6 +8,8 @@ import { firestoreErrorMessage } from '../firestoreErrors'
 import { DEFAULT_CURRENCY, formatCurrency, formatDateTime, HOUSEHOLD_CURRENCIES, toDate } from '../constants'
 import BudgetCard from '../components/BudgetCard'
 import InsightsCard from '../components/InsightsCard'
+import Toast from '../components/Toast'
+import TransactionModal from '../components/TransactionModal'
 import RecurringSettings from '../components/RecurringSettings'
 import useDragSelect from '../hooks/useDragSelect'
 import {
@@ -15,7 +17,6 @@ import {
   dateInMonth,
   isInMonth,
   monthEndInput,
-  monthKeyOf,
   monthLabel,
   monthsWithEntries,
   shiftMonth,
@@ -42,7 +43,6 @@ import {
   deleteTransaction,
   deleteTransactions,
   fetchTransactions,
-  updateTransaction,
   updateTransactions,
   filterTransactions,
   hasActiveFilters,
@@ -58,6 +58,7 @@ import {
   upcomingForMonth,
   updateRecurring,
 } from '../services/recurring'
+import { addFavorite, favoriteLabel, fetchFavorites, removeFavorite } from '../services/favorites'
 
 export default function HouseholdDetailPage() {
   const { id } = useParams()
@@ -76,6 +77,10 @@ export default function HouseholdDetailPage() {
   const [showMembers, setShowMembers] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState(null)
+  const [addPrefill, setAddPrefill] = useState(null)
+  const [favorites, setFavorites] = useState([])
+  const [managingFavorites, setManagingFavorites] = useState(false)
+  const [toast, setToast] = useState(null)
   const [selectMode, setSelectMode] = useState(false)
   const [selectedIds, setSelectedIds] = useState(() => new Set())
   const [showBulkEdit, setShowBulkEdit] = useState(false)
@@ -103,11 +108,12 @@ export default function HouseholdDetailPage() {
         householdData = { id: householdSnap.id, ...householdSnap.data() }
       }
 
-      const [txs, pendingInvites, templates] = await Promise.all([
+      const [txs, pendingInvites, templates, favoriteList] = await Promise.all([
         fetchTransactions(id),
         fetchHouseholdInvites(id),
         // Older security rules don't know about recurring entries yet; carry on without them
         fetchRecurring(id).catch(() => []),
+        fetchFavorites(user.uid, id).catch(() => []),
       ])
 
       // Add any recurring entries that have come due since someone last opened the household
@@ -126,6 +132,7 @@ export default function HouseholdDetailPage() {
       setHousehold(householdData)
       setTransactions(allTransactions)
       setRecurring(templates)
+      setFavorites(favoriteList)
       setInvites(pendingInvites)
       try {
         setMembers(await fetchHouseholdMembers(householdData, user.uid, profile, user))
@@ -345,6 +352,81 @@ export default function HouseholdDetailPage() {
     return true
   }
 
+  function handleAdded(tx) {
+    setTransactions((prev) => [tx, ...prev].sort((a, b) => toDate(b.timestamp) - toDate(a.timestamp)))
+  }
+
+  // New entries default to the month being viewed
+  function defaultEntryDate() {
+    return customRange || selectedMonth === currentMonthKey() ? new Date() : dateInMonth(selectedMonth)
+  }
+
+  function openAdd(prefill = null) {
+    setAddPrefill(prefill)
+    setShowAdd(true)
+  }
+
+  async function handleSaveFavorite(favorite) {
+    const saved = await addFavorite(user.uid, favorite)
+    setFavorites((prev) => (prev.some((fav) => fav.id === saved.id) ? prev : [...prev, saved]))
+    return saved
+  }
+
+  async function handleFavoriteFromEntry(tx) {
+    try {
+      const saved = await handleSaveFavorite({
+        householdId: household.id,
+        type: tx.type,
+        amount: Math.abs(tx.amount),
+        category: tx.category,
+        note: tx.note || '',
+      })
+      setToast({ message: `⭐ "${favoriteLabel(saved)}" is now a one-tap favorite` })
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  async function handleRemoveFavorite(favorite) {
+    try {
+      await removeFavorite(user.uid, favorite.id)
+      setFavorites((prev) => prev.filter((fav) => fav.id !== favorite.id))
+    } catch (err) {
+      setError(firestoreErrorMessage(err))
+    }
+  }
+
+  // One tap on a favorite adds the entry straight away, with Undo
+  async function handleQuickAdd(favorite) {
+    try {
+      const added = await addTransaction({
+        householdId: household.id,
+        type: favorite.type,
+        amount: favorite.amount,
+        category: favorite.category,
+        note: favorite.note || '',
+        timestamp: defaultEntryDate(),
+        createdBy: user.uid,
+        createdByName: profile?.displayName || user.displayName || 'User',
+      })
+      handleAdded(added)
+      setToast({
+        message: `Added ${favoriteLabel(favorite)} ${formatCurrency(favorite.amount, householdCurrency)}`,
+        actionLabel: 'Undo',
+        onAction: async () => {
+          try {
+            await deleteTransaction(added.id)
+            setTransactions((prev) => prev.filter((t) => t.id !== added.id))
+          } catch (err) {
+            setError(firestoreErrorMessage(err))
+          }
+        },
+      })
+    } catch (err) {
+      setError(firestoreErrorMessage(err))
+    }
+  }
+
   function handleEdited(id, changes) {
     setTransactions((prev) =>
       prev
@@ -457,7 +539,7 @@ export default function HouseholdDetailPage() {
           >
             ⚙
           </button>
-          <button className="btn small primary" onClick={() => setShowAdd(true)}>+ Add</button>
+          <button className="btn small primary" onClick={() => openAdd()}>+ Add</button>
         </div>
         <button
           type="button"
@@ -532,6 +614,44 @@ export default function HouseholdDetailPage() {
             </button>
           )}
         </div>
+      )}
+
+      {favorites.length > 0 && (
+        <section className="quick-add" aria-label="Quick add favorites">
+          <div className="quick-add-header">
+            <span>Quick add</span>
+            <button type="button" className="link-button" onClick={() => setManagingFavorites((v) => !v)}>
+              {managingFavorites ? 'Done' : 'Edit'}
+            </button>
+          </div>
+          <div className="quick-add-chips">
+            {favorites.map((favorite) => (
+              <span key={favorite.id} className="quick-add-chip">
+                <button
+                  type="button"
+                  className="quick-add-main"
+                  disabled={managingFavorites}
+                  onClick={() => handleQuickAdd(favorite)}
+                >
+                  <span>{favoriteLabel(favorite)}</span>
+                  <strong className={favorite.type === 'income' ? 'positive' : undefined}>
+                    {formatCurrency(favorite.amount, householdCurrency)}
+                  </strong>
+                </button>
+                {managingFavorites && (
+                  <button
+                    type="button"
+                    className="quick-add-remove"
+                    aria-label={`Remove ${favoriteLabel(favorite)} from favorites`}
+                    onClick={() => handleRemoveFavorite(favorite)}
+                  >
+                    ×
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+        </section>
       )}
 
       <section className="summary-card">
@@ -665,6 +785,10 @@ export default function HouseholdDetailPage() {
                   currency={householdCurrency}
                   canEdit={canEditTransaction(tx)}
                   onEdit={setEditingTransaction}
+                  onAddAgain={(entry) =>
+                    openAdd({ type: entry.type, amount: Math.abs(entry.amount), category: entry.category, note: entry.note || '' })
+                  }
+                  onFavorite={handleFavoriteFromEntry}
                   selectMode={selectMode}
                   selected={selectedIds.has(tx.id)}
                   onToggleSelect={toggleSelected}
@@ -720,17 +844,19 @@ export default function HouseholdDetailPage() {
           household={household}
           user={user}
           profile={profile}
-          defaultDate={customRange || selectedMonth === thisMonth ? new Date() : dateInMonth(selectedMonth)}
+          prefill={addPrefill}
+          transactions={transactions}
+          currency={householdCurrency}
+          defaultDate={defaultEntryDate()}
           onClose={() => setShowAdd(false)}
+          onAdded={handleAdded}
+          onSaveFavorite={handleSaveFavorite}
           onCreateRecurring={async (template) => {
             const recurringId = await createRecurring(template)
             setRecurring((prev) => [...prev, { id: recurringId, ...template, active: true }])
             return recurringId
           }}
-          onSaved={async () => {
-            setShowAdd(false)
-            await load()
-          }}
+          onSaved={() => setShowAdd(false)}
         />
       )}
 
@@ -797,6 +923,8 @@ export default function HouseholdDetailPage() {
           user={user}
           profile={profile}
           transaction={editingTransaction}
+          transactions={transactions}
+          currency={householdCurrency}
           onClose={() => setEditingTransaction(null)}
           onSaved={(changes) => {
             handleEdited(editingTransaction.id, changes)
@@ -805,6 +933,15 @@ export default function HouseholdDetailPage() {
           onDelete={async () => {
             if (await handleDelete(editingTransaction)) setEditingTransaction(null)
           }}
+        />
+      )}
+
+      {toast && (
+        <Toast
+          message={toast.message}
+          actionLabel={toast.actionLabel}
+          onAction={toast.onAction}
+          onClose={() => setToast(null)}
         />
       )}
 
@@ -945,7 +1082,17 @@ function MembersCard({ household, user, profile, members, invites, onCancelInvit
   )
 }
 
-function TransactionItem({ transaction: tx, currency, canEdit, onEdit, selectMode, selected, onToggleSelect }) {
+function TransactionItem({
+  transaction: tx,
+  currency,
+  canEdit,
+  onEdit,
+  onAddAgain,
+  onFavorite,
+  selectMode,
+  selected,
+  onToggleSelect,
+}) {
   const [expanded, setExpanded] = useState(false)
   const isIncome = tx.type === 'income'
   const detailsId = `tx-details-${tx.id}`
@@ -1004,11 +1151,19 @@ function TransactionItem({ transaction: tx, currency, canEdit, onEdit, selectMod
             {tx.recurringId && ' · repeats monthly'}
             {tx.updatedAt && ' · edited'}
           </p>
-          {canEdit && (
-            <button type="button" className="btn small transaction-edit" onClick={() => onEdit(tx)}>
-              Edit
+          <div className="transaction-actions">
+            {canEdit && (
+              <button type="button" className="btn small" onClick={() => onEdit(tx)}>
+                Edit
+              </button>
+            )}
+            <button type="button" className="btn small" onClick={() => onAddAgain(tx)}>
+              ↻ Add again
             </button>
-          )}
+            <button type="button" className="btn small" onClick={() => onFavorite(tx)}>
+              ☆ Favorite
+            </button>
+          </div>
         </div>
       )}
     </div>
@@ -1387,186 +1542,6 @@ function TransactionFilters({
   )
 }
 
-function TransactionModal({
-  household,
-  user,
-  profile,
-  transaction,
-  defaultDate,
-  onClose,
-  onSaved,
-  onDelete,
-  onCreateRecurring,
-}) {
-  const editing = Boolean(transaction)
-  const [type, setType] = useState(transaction?.type || 'expense')
-  const [amount, setAmount] = useState(transaction ? String(Math.abs(transaction.amount)) : '')
-  const [category, setCategory] = useState(
-    transaction?.category || categoriesForHouseholdType(household, 'expense')[0] || 'Other'
-  )
-  const [note, setNote] = useState(transaction?.note || '')
-  const [timestamp, setTimestamp] = useState(
-    toLocalInputValue(transaction ? toDate(transaction.timestamp) : defaultDate || new Date())
-  )
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [deleting, setDeleting] = useState(false)
-  const [repeatMonthly, setRepeatMonthly] = useState(false)
-
-  const typeCategories = categoriesForHouseholdType(household, type)
-  // Keep an entry's old category selectable even if it was removed from the list since
-  const categoryOptions =
-    editing && type === transaction.type && !typeCategories.includes(transaction.category)
-      ? [transaction.category, ...typeCategories]
-      : typeCategories
-
-  function handleTypeChange(nextType) {
-    setType(nextType)
-    if (editing && nextType === transaction.type) {
-      setCategory(transaction.category)
-      return
-    }
-    const nextList = categoriesForHouseholdType(household, nextType)
-    setCategory(nextList[0] || 'Other')
-  }
-
-  async function handleSubmit(e) {
-    e.preventDefault()
-    const parsed = Number(amount)
-    if (!parsed || parsed <= 0) {
-      setError('Enter a valid amount')
-      return
-    }
-    const fields = {
-      amount: parsed,
-      type,
-      category,
-      note: note.trim(),
-      timestamp: new Date(timestamp),
-    }
-    setSaving(true)
-    setError('')
-    try {
-      if (editing) {
-        await updateTransaction(transaction.id, fields, user.uid)
-        onSaved({ ...fields, updatedAt: new Date(), updatedBy: user.uid })
-      } else {
-        const createdByName = profile?.displayName || user.displayName || 'User'
-        const entryMonth = monthKeyOf(fields.timestamp)
-        const isDue = fields.timestamp <= new Date()
-        let recurringId = null
-        if (repeatMonthly && onCreateRecurring) {
-          // A future date just sets up the template; its first entry is added on the day
-          recurringId = await onCreateRecurring({
-            householdId: household.id,
-            type,
-            amount: parsed,
-            category,
-            note: fields.note,
-            dayOfMonth: fields.timestamp.getDate(),
-            startMonth: entryMonth,
-            ...(isDue ? { lastPostedMonth: entryMonth } : {}),
-            createdBy: user.uid,
-            createdByName,
-          })
-        }
-        if (!recurringId || isDue) {
-          await addTransaction({
-            ...fields,
-            householdId: household.id,
-            createdBy: user.uid,
-            createdByName,
-            ...(recurringId ? { recurringId } : {}),
-          })
-        }
-        await onSaved()
-      }
-    } catch (err) {
-      setError(firestoreErrorMessage(err))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function handleDelete() {
-    setDeleting(true)
-    setError('')
-    try {
-      await onDelete()
-    } catch (err) {
-      setError(firestoreErrorMessage(err))
-    } finally {
-      setDeleting(false)
-    }
-  }
-
-  const busy = saving || deleting
-
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>{editing ? 'Edit Entry' : 'Add Entry'}</h2>
-        {editing && (
-          <p className="muted small modal-subtitle">Added by {transaction.createdByName}</p>
-        )}
-        <form onSubmit={handleSubmit} className="stack">
-          <div className="segmented">
-            <button type="button" className={type === 'expense' ? 'active' : ''} onClick={() => handleTypeChange('expense')}>
-              Expense
-            </button>
-            <button type="button" className={type === 'income' ? 'active' : ''} onClick={() => handleTypeChange('income')}>
-              Income
-            </button>
-          </div>
-          <label>
-            Amount
-            <input type="number" step="0.01" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} required />
-          </label>
-          <label>
-            Category
-            <select value={category} onChange={(e) => setCategory(e.target.value)}>
-              {categoryOptions.map((item) => (
-                <option key={item} value={item}>{item}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Date & Time
-            <input type="datetime-local" value={timestamp} onChange={(e) => setTimestamp(e.target.value)} required />
-          </label>
-          <label>
-            Note (optional)
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="What was this for?" />
-          </label>
-          {!editing && onCreateRecurring && (
-            <label className="checkbox-row repeat-row">
-              <input type="checkbox" checked={repeatMonthly} onChange={(e) => setRepeatMonthly(e.target.checked)} />
-              <span>
-                Repeat every month
-                {repeatMonthly && timestamp && (
-                  <span className="muted small"> on day {new Date(timestamp).getDate()}</span>
-                )}
-              </span>
-            </label>
-          )}
-          {error && <p className="error-text">{error}</p>}
-          <div className="row-actions">
-            <button type="button" className="btn" onClick={onClose} disabled={busy}>Cancel</button>
-            <button className="btn primary" disabled={busy}>
-              {saving ? 'Saving...' : editing ? 'Save Changes' : 'Save'}
-            </button>
-          </div>
-          {editing && onDelete && (
-            <button type="button" className="btn danger full" onClick={handleDelete} disabled={busy}>
-              {deleting ? 'Deleting...' : 'Delete Entry'}
-            </button>
-          )}
-        </form>
-      </div>
-    </div>
-  )
-}
-
 function InviteModal({ household, user, profile, onClose, onInvited }) {
   const [email, setEmail] = useState('')
   const [error, setError] = useState('')
@@ -1688,9 +1663,4 @@ function InviteModal({ household, user, profile, onClose, onInvited }) {
       </div>
     </div>
   )
-}
-
-function toLocalInputValue(date) {
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`
 }
