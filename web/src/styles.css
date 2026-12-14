@@ -2474,3 +2474,155 @@ label.budget-input-row input {
   font-size: var(--text-sm);
   color: #6b7280;
 }
+
+.import-modal {
+  max-width: 640px;
+}
+
+.import-steps {
+  margin: 0 0 8px;
+  padding-left: 20px;
+  line-height: 1.5;
+}
+
+.import-file {
+  position: relative;
+  display: inline-flex;
+  margin: 8px 0;
+  cursor: pointer;
+}
+
+.import-file input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.import-summary {
+  margin: 0 0 8px;
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.import-columns {
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-size: var(--text-sm);
+}
+
+.import-columns summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.import-columns-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 10px 0 6px;
+}
+
+.import-columns-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.import-columns-grid select {
+  min-width: 0;
+}
+
+.import-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.import-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  max-height: 50dvh;
+  overflow-y: auto;
+}
+
+.import-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border-bottom: 1px solid #f3f4f6;
+}
+
+.import-row:last-child {
+  border-bottom: none;
+}
+
+.import-row.unselected {
+  opacity: 0.55;
+}
+
+.import-row > input {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.import-row-main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.import-row-top,
+.import-row-bottom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.import-row-top {
+  justify-content: space-between;
+}
+
+.import-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.import-row-top strong {
+  flex: none;
+}
+
+.import-row-bottom {
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.import-row-bottom select {
+  margin-left: auto;
+  max-width: 55%;
+  font-size: var(--text-sm);
+  padding: 4px 6px;
+}
+
+.import-row-bottom select.suggested {
+  border-color: #16a34a;
+}
+
+.import-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #92400e;
+  background: #fef3c7;
+  border-radius: 999px;
+  padding: 2px 8px;
+}
