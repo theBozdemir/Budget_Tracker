@@ -10,7 +10,8 @@
     "cap:sync": "vite build && cap sync",
     "cap:android": "vite build && cap sync android && cap open android",
     "cap:ios": "vite build && cap sync ios && cap open ios",
-    "cap:assets": "capacitor-assets generate --iconBackgroundColor #16a34a --iconBackgroundColorDark #16a34a --splashBackgroundColor #f3f4f6 --splashBackgroundColorDark #111827 --ios --android"
+    "cap:assets": "capacitor-assets generate --iconBackgroundColor #16a34a --iconBackgroundColorDark #16a34a --splashBackgroundColor #f3f4f6 --splashBackgroundColorDark #111827 --ios --android",
+    "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@aparajita/capacitor-biometric-auth": "^10.0.0",

@@ -2235,3 +2235,171 @@ label.budget-input-row input {
 .bulk-cancel:hover {
   background: #e5e7eb;
 }
+
+/* Fast entry */
+.amount-input {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.amount-total {
+  font-weight: 600;
+  color: #15803d;
+}
+
+.category-field {
+  display: grid;
+  gap: 6px;
+}
+
+.category-field > label {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.category-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chip-button {
+  border: 1px solid #d1d5db;
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.chip-button.active {
+  border-color: #16a34a;
+  background: #ecfdf5;
+  color: #15803d;
+  font-weight: 600;
+}
+
+.suggested-hint {
+  font-size: 12px;
+  color: #2a78d6;
+}
+
+.save-another {
+  margin-top: -4px;
+}
+
+.transaction-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.transaction-actions .btn {
+  flex: 1 1 auto;
+}
+
+.quick-add {
+  margin-bottom: var(--space-sm);
+}
+
+.quick-add-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: #6b7280;
+  margin-bottom: 6px;
+}
+
+.quick-add-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.quick-add-chip {
+  position: relative;
+  flex: none;
+}
+
+.quick-add-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  border: 1px solid #e5e7eb;
+  background: #fff;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06);
+  max-width: 160px;
+  text-align: left;
+}
+
+.quick-add-main span {
+  max-width: 136px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-add-main:active:not(:disabled) {
+  background: #ecfdf5;
+}
+
+.quick-add-main:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.quick-add-remove {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: #dc2626;
+  color: #fff;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--space-md) + var(--safe-bottom));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: calc(100vw - 32px);
+  background: #111827;
+  color: #fff;
+  border-radius: 12px;
+  padding: 12px 16px;
+  font-size: var(--text-sm);
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.25);
+}
+
+.toast-action {
+  border: none;
+  background: none;
+  color: #86efac;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+}
