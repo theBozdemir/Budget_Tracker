@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { doc, getDoc } from 'firebase/firestore'
 import { useAuth } from '../AuthContext'
 import ErrorBanner from '../components/ErrorBanner'
@@ -12,6 +12,7 @@ import Toast from '../components/Toast'
 import TransactionModal from '../components/TransactionModal'
 import RecurringSettings from '../components/RecurringSettings'
 import useDragSelect from '../hooks/useDragSelect'
+import { rememberHousehold } from '../lastHousehold'
 import {
   currentMonthKey,
   dateInMonth,
@@ -149,7 +150,18 @@ export default function HouseholdDetailPage() {
 
   useEffect(() => {
     load()
+    rememberHousehold(id)
   }, [id])
+
+  // Opened from the home-screen shortcut (?add=expense / ?add=income): open the Add form once
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    const add = searchParams.get('add')
+    if (loading || !household || !['expense', 'income'].includes(add)) return
+    openAdd({ type: add })
+    setSearchParams({}, { replace: true })
+    // Runs once the household has loaded
+  }, [loading, household, searchParams])
 
   const filters = useMemo(
     () => ({
@@ -1149,6 +1161,7 @@ function TransactionItem({
           <p className="muted small">
             Added by {tx.createdByName}
             {tx.recurringId && ' · repeats monthly'}
+            {tx.pendingSync && ' · ⏳ saved on this device, syncs when online'}
             {tx.updatedAt && ' · edited'}
           </p>
           <div className="transaction-actions">

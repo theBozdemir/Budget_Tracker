@@ -57,16 +57,19 @@ export default function TransactionModal({
   onSaveFavorite,
 }) {
   const editing = Boolean(transaction)
+  // A prefill with a category is a copy of an earlier entry; one with only a
+  // type (from the home-screen shortcut) is a fresh entry of that type
+  const copying = Boolean(prefill?.category)
   const start = useMemo(() => {
     if (transaction) return transaction
-    if (prefill) return prefill
+    if (copying) return prefill
     const last = readLastEntry(household.id)
-    const type = last.type === 'income' ? 'income' : 'expense'
+    const type = prefill?.type || (last.type === 'income' ? 'income' : 'expense')
     const category = categoriesForHouseholdType(household, type).includes(last.category)
       ? last.category
       : firstCategory(household, type)
     return { type, category }
-  }, [transaction, prefill, household])
+  }, [transaction, prefill, copying, household])
 
   const [type, setType] = useState(start.type || 'expense')
   const [amount, setAmount] = useState(start.amount ? String(Math.abs(start.amount)) : '')
@@ -81,7 +84,7 @@ export default function TransactionModal({
   const [repeatMonthly, setRepeatMonthly] = useState(false)
   const [saveAsFavorite, setSaveAsFavorite] = useState(false)
   // Once someone picks a category themselves, suggestions stop changing it
-  const [categoryChosen, setCategoryChosen] = useState(Boolean(transaction || prefill))
+  const [categoryChosen, setCategoryChosen] = useState(Boolean(transaction || copying))
   const [suggested, setSuggested] = useState(false)
   const [savedMessage, setSavedMessage] = useState('')
   const amountRef = useRef(null)
@@ -241,7 +244,7 @@ export default function TransactionModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>{editing ? 'Edit Entry' : prefill ? 'Add Again' : 'Add Entry'}</h2>
+        <h2>{editing ? 'Edit Entry' : copying ? 'Add Again' : 'Add Entry'}</h2>
         {editing && <p className="muted small modal-subtitle">Added by {transaction.createdByName}</p>}
         <form onSubmit={handleSubmit} className="stack">
           <div className="segmented">
