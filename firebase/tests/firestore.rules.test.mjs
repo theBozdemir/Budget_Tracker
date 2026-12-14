@@ -502,6 +502,15 @@ describe('normal app use still works', () => {
     await assertSucceeds(remove.commit())
   })
 
+  it('allows a member to import a bank statement as one large batch', async () => {
+    const bob = db('bob')
+    const batch = writeBatch(bob)
+    for (let i = 0; i < 450; i += 1) {
+      batch.set(doc(collection(bob, 'transactions')), transaction('bob', { amount: i + 1, note: `Import ${i}` }))
+    }
+    await assertSucceeds(batch.commit())
+  })
+
   it('refuses the whole bulk change if one entry is not yours', async () => {
     const bob = db('bob')
     const batch = writeBatch(bob)

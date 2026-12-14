@@ -7,6 +7,7 @@ import { db } from '../firebase'
 import { firestoreErrorMessage } from '../firestoreErrors'
 import { DEFAULT_CURRENCY, formatCurrency, formatDateTime, HOUSEHOLD_CURRENCIES, toDate } from '../constants'
 import BudgetCard from '../components/BudgetCard'
+import ImportModal from '../components/ImportModal'
 import InsightsCard from '../components/InsightsCard'
 import Toast from '../components/Toast'
 import TransactionModal from '../components/TransactionModal'
@@ -78,6 +79,7 @@ export default function HouseholdDetailPage() {
   const [showInvite, setShowInvite] = useState(false)
   const [showMembers, setShowMembers] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
+  const [showImport, setShowImport] = useState(false)
   const [editingTransaction, setEditingTransaction] = useState(null)
   const [addPrefill, setAddPrefill] = useState(null)
   const [favorites, setFavorites] = useState([])
@@ -367,6 +369,12 @@ export default function HouseholdDetailPage() {
 
   function handleAdded(tx) {
     setTransactions((prev) => [tx, ...prev].sort((a, b) => toDate(b.timestamp) - toDate(a.timestamp)))
+  }
+
+  function handleImported(added) {
+    setTransactions((prev) => [...added, ...prev].sort((a, b) => toDate(b.timestamp) - toDate(a.timestamp)))
+    setShowImport(false)
+    setToast({ message: `Imported ${added.length} ${added.length === 1 ? 'entry' : 'entries'}` })
   }
 
   // New entries default to the month being viewed
@@ -980,7 +988,23 @@ export default function HouseholdDetailPage() {
           }}
           onLeave={handleLeave}
           onDelete={handleDeleteHousehold}
+          onImport={() => {
+            setShowSettings(false)
+            setShowImport(true)
+          }}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showImport && (
+        <ImportModal
+          household={household}
+          user={user}
+          profile={profile}
+          transactions={transactions}
+          currency={householdCurrency}
+          onClose={() => setShowImport(false)}
+          onImported={handleImported}
         />
       )}
 
@@ -1280,6 +1304,7 @@ function SettingsModal({
   onCurrencyChange,
   onLeave,
   onDelete,
+  onImport,
   onClose,
   recurring,
   canEditRecurring,
@@ -1315,6 +1340,14 @@ function SettingsModal({
           onUpdate={onRecurringUpdate}
           onDelete={onRecurringDelete}
         />
+
+        <section className="settings-section">
+          <h3>Import from your bank</h3>
+          <p className="muted small">Add many entries at once from a CSV file downloaded from your bank.</p>
+          <button type="button" className="btn" onClick={onImport}>
+            Import CSV…
+          </button>
+        </section>
 
         <section className="settings-section">
           <h3>Currency</h3>

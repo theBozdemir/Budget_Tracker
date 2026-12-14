@@ -71,6 +71,26 @@ async function commitInBatches(items, apply) {
   }
 }
 
+// Saves many new entries (a bank import) in batches; returns them as saved
+export async function addTransactions(list) {
+  const prepared = list.map((data) => ({ ref: doc(collection(db, 'transactions')), data }))
+  let queued = false
+  for (let start = 0; start < prepared.length; start += BATCH_LIMIT) {
+    const batch = writeBatch(db)
+    for (const { ref, data } of prepared.slice(start, start + BATCH_LIMIT)) {
+      batch.set(ref, { ...data, createdAt: serverTimestamp() })
+    }
+    const result = await commitOrQueue(batch.commit())
+    queued = queued || result.queued
+  }
+  return prepared.map(({ ref, data }) => ({
+    id: ref.id,
+    ...data,
+    createdAt: new Date(),
+    ...(queued ? { pendingSync: true } : {}),
+  }))
+}
+
 export async function updateTransactions(updates, userId) {
   await commitInBatches(updates, (batch, { id, changes }) => {
     batch.update(doc(db, 'transactions', id), {
