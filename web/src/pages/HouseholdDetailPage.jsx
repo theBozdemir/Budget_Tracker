@@ -10,6 +10,7 @@ import BudgetCard from '../components/BudgetCard'
 import InsightsCard from '../components/InsightsCard'
 import Toast from '../components/Toast'
 import TransactionModal from '../components/TransactionModal'
+import QuickEntry from '../components/QuickEntry'
 import RecurringSettings from '../components/RecurringSettings'
 import useDragSelect from '../hooks/useDragSelect'
 import { rememberHousehold } from '../lastHousehold'
@@ -627,6 +628,8 @@ export default function HouseholdDetailPage() {
           )}
         </div>
       )}
+
+      <QuickEntry household={household} transactions={transactions} onParsed={openAdd} />
 
       {favorites.length > 0 && (
         <section className="quick-add" aria-label="Quick add favorites">

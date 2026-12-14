@@ -40,6 +40,7 @@ function firstCategory(household, type) {
 
 // Adds a new entry, or edits `transaction` when given.
 // `prefill` ({ type, amount, category, note }) starts a new entry from an earlier one ("Add again").
+// A prefill with `quick: true` comes from the one-line quick entry and may also carry a `date`.
 export default function TransactionModal({
   household,
   user,
@@ -60,6 +61,7 @@ export default function TransactionModal({
   // A prefill with a category is a copy of an earlier entry; one with only a
   // type (from the home-screen shortcut) is a fresh entry of that type
   const copying = Boolean(prefill?.category)
+  const quick = Boolean(prefill?.quick)
   const start = useMemo(() => {
     if (transaction) return transaction
     if (copying) return prefill
@@ -68,15 +70,15 @@ export default function TransactionModal({
     const category = categoriesForHouseholdType(household, type).includes(last.category)
       ? last.category
       : firstCategory(household, type)
-    return { type, category }
-  }, [transaction, prefill, copying, household])
+    return { ...(quick ? prefill : {}), type, category }
+  }, [quick, transaction, prefill, copying, household])
 
   const [type, setType] = useState(start.type || 'expense')
   const [amount, setAmount] = useState(start.amount ? String(Math.abs(start.amount)) : '')
   const [category, setCategory] = useState(start.category || firstCategory(household, start.type || 'expense'))
   const [note, setNote] = useState(start.note || '')
   const [timestamp, setTimestamp] = useState(
-    toLocalInputValue(transaction ? toDate(transaction.timestamp) : defaultDate || new Date())
+    toLocalInputValue(transaction ? toDate(transaction.timestamp) : prefill?.date || defaultDate || new Date())
   )
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -244,7 +246,7 @@ export default function TransactionModal({
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <h2>{editing ? 'Edit Entry' : copying ? 'Add Again' : 'Add Entry'}</h2>
+        <h2>{editing ? 'Edit Entry' : quick ? 'Check & Save' : copying ? 'Add Again' : 'Add Entry'}</h2>
         {editing && <p className="muted small modal-subtitle">Added by {transaction.createdByName}</p>}
         <form onSubmit={handleSubmit} className="stack">
           <div className="segmented">
